@@ -194,7 +194,8 @@ def forecast_inference(report: dict, *, baseline: str = "ewma_094") -> dict:
         raise ValueError("unknown forecasting baseline")
     benchmark = np.asarray([row["forecasts"][baseline] for row in predictions])
     reference = np.log(benchmark) + realized / benchmark
-    bandwidth = max(report["horizon_observations"] - 1, int(count**(1 / 3)))
+    overlap_lags = 0 if report.get("nonoverlapping_labels") else report["horizon_observations"] - 1
+    bandwidth = max(overlap_lags, int(count**(1 / 3)))
     differences = []
     for model in models:
         if model == baseline:

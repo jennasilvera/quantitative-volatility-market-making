@@ -92,11 +92,15 @@ class HestonFit:
     attempts: tuple[dict, ...]
 
 
-def fit_heston(quotes: Sequence[CalibrationQuote]) -> HestonFit:
+def has_heston_coverage(quotes: Sequence[CalibrationQuote]) -> bool:
     buckets: dict[float, set[float]] = {}
     for quote in quotes:
         buckets.setdefault(quote.years, set()).add(quote.strike)
-    if len(quotes) < 15 or len(buckets) < 3 or any(len(strikes) < 4 for strikes in buckets.values()):
+    return len(quotes) >= 15 and len(buckets) >= 3 and all(len(strikes) >= 4 for strikes in buckets.values())
+
+
+def fit_heston(quotes: Sequence[CalibrationQuote]) -> HestonFit:
+    if not has_heston_coverage(quotes):
         raise ValueError("Heston fit requires at least 15 prices, three maturities and four strikes per maturity")
     grid = HestonGrid(quotes)
     bids = np.asarray([q.bid for q in quotes])
