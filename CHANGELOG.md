@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2
+
+- Added whole-strike snapshot holdouts, price-band diagnostics and sparse SSVI coverage.
+- Added disjoint-target variance forecast evaluation for independently obtained inputs.
+- Documented the held-out seed and lower-access simulations, resume evidence and research series.
+- Historical SPXW pricing, matched implied variance and venue fills still require entitled data.
+
 ## 0.7.1
 
 - Added Apache-2.0 licensing, research scope and source attribution.
