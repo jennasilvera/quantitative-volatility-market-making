@@ -26,3 +26,11 @@ Prioritize Class E pricing verification and Class D controlled research now. Cla
 ## Tools and resource envelope
 
 Implement the initial CPU pipeline in Python with NumPy and SciPy. Use CSV for small fixtures and inspectable manifests, and add chunked Parquet when the licensed-data pilot establishes a schema and workload. Benchmark baseline throughput before adding C++ or parallel infrastructure. Research, communication and release work are local. No credentials or live market connection are required.
+
+## Final empirical validation review
+
+The [Cboe DataShop product policies](https://datashop.cboe.com/data-policies) and [consumer-facing quote descriptions](https://datashop.cboe.com/option-eod-summary) distinguish internal calculation, licensed distribution and derived output. The advertised sample download is a schema and product evaluation lead. No reviewed terms established permission to publish a sample-derived fitted surface. The 2022 VIX methodology labels its published SPX/SPXW worked strike table a hypothetical example. It can illustrate methodology, and cannot validate historical market behavior. [Cboe methodology](https://cdn.cboe.com/api/global/us_indices/governance/VIX_Methodology.pdf)
+
+OptionsDX advertises an SPX option chain sample and EOD through intraday products. Entitlement, provider origin, SPX/SPXW root mapping, and original observation and receipt clocks need confirmation before research use or distribution. A quote interval or EOD chain cannot resolve venue queues or aggressor identity. [OptionsDX product](https://www.optionsdx.com/product/spx-option-chain/)
+
+The retrospective realized variance research can proceed using the independently obtained French daily legacy research factors and reconstructed availability as documented. An observed implied-variance contrast, observed SSVI validation and exchange replay remain open. Prioritize a rights-cleared SPXW snapshot with explicit publication terms, three or more useful maturity slices, contemporaneous discount/forward records and a known distribution lag. Acquire a separate venue event file with sequence, depth, quote and print coverage for execution research.

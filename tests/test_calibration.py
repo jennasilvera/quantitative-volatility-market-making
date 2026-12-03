@@ -4,13 +4,25 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from volmm.calibration_study import compare_models, controlled_quotes, joined_chain
+from volmm.calibration_study import compare_models, controlled_quotes, evaluate_snapshot, joined_chain
 from volmm.forecast import forecast_inference
 from volmm.quotes import sha256_file, write_synthetic
 from volmm.surface import synthetic_chain
 
 
 class CalibrationTests(unittest.TestCase):
+    def test_sparse_snapshot_retains_heston_independent_ssvi_and_holdout(self):
+        training, withheld = controlled_quotes()
+        quotes = [q for q in (*training, *withheld) if q.years < .9]
+        report = evaluate_snapshot(quotes)
+        self.assertIsNotNone(report["ssvi"]["surface"])
+        self.assertIsNone(report["heston"]["parameters"])
+        self.assertEqual(report["scores"]["withheld"]["ssvi"]["count"], 4)
+        diagnostics = report["snapshot_diagnostics"]
+        self.assertIsNotNone(diagnostics["holdout_refit_max_abs_theta_shift"])
+        self.assertLess(diagnostics["grid"]["max_call_slope_drop"], 1e-9)
+        self.assertLess(diagnostics["grid"]["max_call_decrease_across_maturity"], 1e-9)
+
     def test_controlled_recovery_and_adaptive_agreement(self):
         training, withheld = controlled_quotes()
         result = compare_models(training, withheld)

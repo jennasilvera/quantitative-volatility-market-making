@@ -104,3 +104,7 @@ volmm portfolio-ablation --run .runs/portfolio-replication --out .runs/portfolio
 ~~~
 
 The [factorial protocol](docs/PORTFOLIO_ABLATION_PROTOCOL.md) uses four policy arms with identical path identities and a separately frozen replication seed. It measures each individual adjustment, conditional adjustments, and their interaction.
+
+## Research papers and evidence
+
+See the [research series](publication/RESEARCH_SERIES.md) for the papers and archive paths, and the [resume evidence register](RESUME_EVIDENCE.md) for exact claims and reproduction commands.

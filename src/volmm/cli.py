@@ -9,7 +9,7 @@ from pathlib import Path
 from .forecast import evaluate_forecasts, forecast_inference, read_returns
 from .forecast_calendar import run_calendar
 from .hedge_stress import run_hedge_stress
-from .calibration_study import compare_models, controlled_quotes, joined_chain
+from .calibration_study import compare_models, controlled_quotes, evaluate_snapshot, joined_chain
 from .portfolio_ablation import portfolio_ablation
 from .portfolio_study import run_portfolio
 from .quotes import load_quotes, sha256_file, utc_time
@@ -131,9 +131,10 @@ def main(argv: list[str] | None = None) -> int:
                     reference_rights=args.reference_rights, decision_at=utc_time(args.as_of),
                     age_seconds=args.max_age_seconds,
                 )
-                results = compare_models(training)
+                results = evaluate_snapshot(training)
                 results["classification"] = "A" if provenance["quote_provenance"]["evidence"] == "observed" else "D"
                 results["data_provenance"] = provenance
+                passed = results["ssvi"]["surface"] is not None
             else:
                 training, withheld = controlled_quotes()
                 results = compare_models(training, withheld)
@@ -146,10 +147,11 @@ def main(argv: list[str] | None = None) -> int:
                     and min(directions) > 1e-6 and gap is not None and gap < .00002
                     and scores["heston"]["rmse_points"] < scores["flat"]["rmse_points"]
                 )
+                passed = results["passed"]
             with args.out.open("x", encoding="utf-8") as file:
                 json.dump(results, file, sort_keys=True, indent=2, allow_nan=False)
                 file.write("\n")
-            if not results["heston"]["parameters"] or results.get("passed") is False:
+            if not passed:
                 return 1
         else:
             print(json.dumps(benchmark(), sort_keys=True, indent=2, allow_nan=False))

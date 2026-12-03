@@ -9,11 +9,11 @@ from typing import Sequence
 
 import numpy as np
 
-from .calibration import HestonGrid, fit_heston, scalar_quote_price
+from .calibration import HestonFit, HestonGrid, fit_heston, has_heston_coverage, scalar_quote_price
 from .heston import HestonParameters
-from .pricing import Right
+from .pricing import EuropeanOption, Right, forward_price
 from .quotes import as_of, load_quotes, sha256_file, utc_time
-from .surface import CalibrationQuote, fit_ssvi, model_premium
+from .surface import CalibrationQuote, Surface, fit_ssvi, model_premium
 
 TRUTH = HestonParameters(.037, 1.7, .052, .53, -.64)
 
@@ -66,7 +66,22 @@ def joined_chain(quote_file: Path, quote_manifest: Path, reference_file: Path, *
     if sha256_file(reference_file) != reference_sha256:
         raise ValueError("reference checksum mismatch")
     quotes, provenance = load_quotes(quote_file, quote_manifest)
+    if sha256_file(quote_file) != provenance.file_sha256:
+        raise ValueError("quote file changed during import")
+    if len({(row.underlying, row.convention) for row in quotes}) != 1:
+        raise ValueError("snapshot calibration requires a single underlying and settlement convention")
     eligible_records = as_of(quotes, decision_at, timedelta(seconds=age_seconds))
+    selected_events = {(row.instrument_id, row.event_at) for row in eligible_records}
+    snapshot_exclusions = dict(unavailable=0, expired=0, stale=0, superseded=0)
+    for row in quotes:
+        if row.available_at > decision_at:
+            snapshot_exclusions["unavailable"] += 1
+        elif decision_at >= row.last_trade_at:
+            snapshot_exclusions["expired"] += 1
+        elif (decision_at - row.event_at).total_seconds() > age_seconds:
+            snapshot_exclusions["stale"] += 1
+        elif (row.instrument_id, row.event_at) not in selected_events:
+            snapshot_exclusions["superseded"] += 1
     references = read_references(reference_file)
     if sha256_file(reference_file) != reference_sha256:
         raise ValueError("reference file changed during import")
@@ -92,6 +107,8 @@ def joined_chain(quote_file: Path, quote_manifest: Path, reference_file: Path, *
             rejected["invalid_premium_band"] += 1
     return selected, {"decision_at": decision_at.isoformat(), "observed_rows": len(quotes),
                       "available_contracts": len(eligible_records), "accepted": len(selected),
+                      "snapshot_exclusions": snapshot_exclusions,
+                      "underlying": quotes[0].underlying, "settlement_convention": quotes[0].convention,
                       "rejected": rejected, "quote_provenance": asdict(provenance),
                       "reference_sha256": reference_sha256, "reference_rights": reference_rights}
 
@@ -110,8 +127,12 @@ def controlled_quotes() -> tuple[list[CalibrationQuote], list[CalibrationQuote]]
     return training, withheld
 
 
-def compare_models(training: Sequence[CalibrationQuote], withheld: Sequence[CalibrationQuote] = ()) -> dict:
-    heston = fit_heston(training)
+def compare_models(training: Sequence[CalibrationQuote], withheld: Sequence[CalibrationQuote] = (), *,
+                   optional_heston: bool = False) -> dict:
+    if optional_heston and not has_heston_coverage(training):
+        heston = HestonFit(None, None, None, (), ({"unavailable": "insufficient strike and maturity coverage"},))
+    else:
+        heston = fit_heston(training)
     surface = fit_ssvi(training)
     flat = fit_ssvi(training, flat=True)
     rows = []
@@ -144,3 +165,60 @@ def compare_models(training: Sequence[CalibrationQuote], withheld: Sequence[Cali
     return {"scores": scores, "heston": asdict(heston), "ssvi": asdict(surface), "flat": asdict(flat),
             "max_numerical_gap_points": float(max(verification_gaps)) if verification_gaps else None,
             "prices": rows}
+
+
+def evaluate_snapshot(quotes: Sequence[CalibrationQuote]) -> dict:
+    """Fit one cut, withholding whole strike buckets without deleting sparse maturities."""
+    strikes_by_maturity: dict[float, set[float]] = {}
+    for quote in quotes:
+        strikes_by_maturity.setdefault(quote.years, set()).add(quote.strike)
+    holdout = {
+        (years, strike)
+        for years, strikes in strikes_by_maturity.items() if len(strikes) >= 5
+        for strike in sorted(strikes)[2:-1:5]
+    }
+    sparse_maturities = {years for years, strikes in strikes_by_maturity.items() if len(strikes) < 3}
+    supported = [quote for quote in quotes if quote.years not in sparse_maturities]
+    training, withheld = [], []
+    for quote in supported:
+        partition = withheld if (quote.years, quote.strike) in holdout else training
+        partition.append(quote)
+    result = compare_models(training, withheld, optional_heston=True)
+    result["snapshot_diagnostics"] = {
+        "holdout_rule": "Hold out strikes 3, 8, 13, ... except the highest at maturities with at least five strikes. Calls and puts at a strike stay together.",
+        "maturities": [
+            {"years": years, "strikes": len(strikes),
+             "withheld_strikes": sum((years, strike) in holdout for strike in strikes),
+             "excluded_from_fit": years in sparse_maturities}
+            for years, strikes in sorted(strikes_by_maturity.items())
+        ],
+        "quote_band_coverage": {
+            subset: {model: score["inside_band"] / score["count"] for model, score in models.items()}
+            for subset, models in result["scores"].items()
+        },
+    }
+    fitted = result["ssvi"]["surface"]
+    if fitted is not None:
+        surface = Surface(**fitted)
+        maturities = np.linspace(surface.maturities[0], surface.maturities[-1], 41)
+        normalized_strikes = np.exp(np.linspace(-0.4, 0.4, 81))
+        calls = np.array([
+            [forward_price(EuropeanOption(float(strike), float(years), Right.CALL), 1, 1,
+                           surface.implied_vol(float(years), float(np.log(strike))))
+             for strike in normalized_strikes]
+            for years in maturities
+        ])
+        slopes = np.diff(calls, axis=1) / np.diff(normalized_strikes)
+        refit = fit_ssvi(supported) if withheld else None
+        result["snapshot_diagnostics"].update({
+            "grid": {"maturities": 41, "strikes": 81, "log_forward_moneyness": [-0.4, 0.4],
+                     "units": "premium divided by discounted forward",
+                     "max_call_increase_across_strike": float(max(0., np.diff(calls, axis=1).max())),
+                     "max_call_slope_drop": float(max(0., -np.diff(slopes, axis=1).min())),
+                     "max_call_decrease_across_maturity": float(max(0., -np.diff(calls, axis=0).min()))},
+            "all_strikes_ssvi_refit": asdict(refit) if refit else None,
+            "holdout_refit_max_abs_theta_shift": (max(abs(a - b) for a, b in
+                zip(surface.theta, refit.surface.theta, strict=True))
+                if refit and refit.surface else None),
+        })
+    return result
