@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "volmm-research"
-version = "0.7.1"
+version = "0.7.2"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 description = "Controlled European options and volatility research"
