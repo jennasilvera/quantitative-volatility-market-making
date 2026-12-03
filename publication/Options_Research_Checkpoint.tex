@@ -1,0 +1,167 @@
+\RequirePackage{fix-cm}
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.82in,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,fancyhdr,hyperref}
+\pdfmapfile{+cm.map}
+\pdfmapfile{+cmextra.map}
+\pdfmapfile{+symbols.map}
+\usepackage[expansion=false]{microtype}
+\definecolor{ink}{HTML}{142B41}
+\definecolor{accent}{HTML}{164875}
+\definecolor{muted}{HTML}{526474}
+\definecolor{paperblue}{HTML}{EAF0F5}
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent,pdftitle={Inventory-aware quoting in controlled European option markets},pdfsubject={Reproducible quantitative options research checkpoint}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\textcolor{muted}{QUANTITATIVE OPTIONS RESEARCH}}
+\fancyhead[R]{\sffamily\footnotesize\textcolor{muted}{CONTROLLED EXPERIMENTS}}
+\fancyfoot[L]{\sffamily\footnotesize\textcolor{muted}{REFERENCE RUN \RunID}}
+\fancyfoot[R]{\sffamily\footnotesize\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{.35pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.63em}
+\newcommand{\sectiontitle}[1]{\vspace{.15em}{\sffamily\Large\bfseries\color{ink}#1}\par}
+\newcommand{\subhead}[1]{{\sffamily\bfseries\color{accent}#1}\par}
+\newcommand{\captiontext}[1]{{\small\color{muted}#1}\par}
+\input{generated/results.tex}
+
+\begin{document}
+\vspace*{.50in}
+{\sffamily\small\bfseries\color{accent} RESEARCH CHECKPOINT \quad | \quad \RunDate\par}
+\vspace{.25in}
+{\sffamily\bfseries\fontsize{30}{34}\selectfont\color{ink} Inventory-aware quoting in\\controlled European option markets\par}
+\vspace{.20in}
+{\large\color{muted} Numerical valuation, surface calibration, and execution sensitivity\par}
+\vspace{.22in}
+\sectiontitle{Abstract}
+We validate a European options research engine and study how inventory-sensitive quoting changes positions and cash outcomes under stipulated liquidity and latency. An analytical pricer was compared with payoff quadrature and a binomial expectation over \PricingCases\ cases. A constrained volatility surface was fitted against synthetic bid-ask intervals. In the prespecified baseline execution cell, the inventory-aware policy changed time-averaged absolute inventory by \PrimaryMean\ contracts, with a 95\% paired interval of [\PrimaryLow, \PrimaryHigh]. The mean P\&L effect changed sign between two execution settings, and both descriptive intervals included zero. These results apply to the controlled generator and order rules defined in this study.
+
+\vspace{.14in}
+\noindent\colorbox{paperblue}{\begin{minipage}{.956\textwidth}
+\vspace{.65em}
+{\sffamily\bfseries\color{ink} Evidence in this checkpoint}\par
+\small
+\begin{tabular}{@{}p{.20\textwidth}p{.70\textwidth}@{}}
+\textbf{Class E} & Numerical checks for pricing, inverse volatility, Greeks, and deterministic accounting.\\
+\textbf{Class D} & Synthetic quote chains and execution paths. Reference sample: \PathsPerCell\ paths per cell, \TotalRuns\ simulated policy sessions across the factorial design.
+\end{tabular}
+\vspace{.65em}
+\end{minipage}}
+
+\vspace{.22in}
+\sectiontitle{Economic motivation}
+A dealer can narrow its distribution of inventory while changing spread capture, hedge turnover and loss severity. We ask whether the risk improvement survives execution assumptions and how the cash outcome changes. Same-path pairing isolates a policy change inside the simulator. Model recovery on generated quotes and price agreement with numerical references address separate questions.
+
+\vfill
+{\small\color{muted} Source commit \texttt{\SourceCommit} \quad | \quad Seed \texttt{\SampleSeed} \quad | \quad Research software checkpoint\par}
+\clearpage
+
+\sectiontitle{1. Universe and numerical verification}
+The observational target is \href{https://www.cboe.com/tradable-products/sp-500/spx-options/spx-specifications}{Cboe SPXW}, a European, PM-settled index option with a 100 USD multiplier. The reference experiment uses a stylized European call on a synthetic index and a linear synthetic hedge. A licensed pilot needs point-in-time snapshots, an as-of forward and discount curve, versioned contract metadata, and independently timed hedge data. Quote intervals can support snapshot studies. Trade prints and depth are separate inputs for testing fill assumptions. Dataset terms govern internal use and the publication of derived results. The repository records the source inventory and acquisition criteria.
+
+\subhead{Risk-neutral model}
+For $D=e^{-rT}$ and $F=S e^{(r-q)T}$, the Black call price is
+\[
+C = D[F\Phi(d_1)-K\Phi(d_2)],\qquad
+d_1=\frac{\ln(F/K)}{\sigma\sqrt{T}}+\tfrac12\sigma\sqrt{T},\quad
+d_2=d_1-\sigma\sqrt{T}.
+\]
+The put follows by parity. The comparison uses discounted terminal payoff integration, a Cox--Ross--Rubinstein binomial expectation, and antithetic Monte Carlo evaluated on paired draws. The Heston alternative uses damped characteristic-function inversion with a Black control variate. Validation includes the deterministic-variance limit and a cached QuantLib analytical price. The reference workload compares fixed parameters. Heston calibration and derivative hedge ratios are future work.
+
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Comparison & Observed & Prespecified threshold\\
+\midrule
+Largest payoff-quadrature error & \MaxQuadError & $< 2\times10^{-8}$ points\\
+Largest CRR error, 1,024 steps & \MaxCRRError & $<0.05$ points\\
+95\% Monte Carlo intervals covering BSM & \MCCovered/\MCTrials & $\geq 40/48$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\captiontext{Table 1. Numerical verification (Class E). The price grid spans five strikes, three maturities, two dividend yields, two rates, two volatility levels and both option rights. Monte Carlo used 8,192 independent antithetic pairs per trial at a regular at-the-money contract.}
+
+\subhead{Risk units and boundaries}
+The engine computes delta, gamma, vega, theta, rho, vanna and volga in explicit units. Each is scaled by signed holdings and contract multiplier for portfolio totals. Scenario valuation applies spot, rate and volatility changes using strike and maturity adjustments for skew and term risk. Finite differences verify the analytical Greeks. In execution research, full mark movement and a Greek approximation are reconciled through a residual. Marks use a risk-neutral valuation measure while execution scenarios use stipulated physical dynamics.
+\clearpage
+
+\sectiontitle{2. Volatility surface identification}
+The quote generator creates 45 bid-ask intervals across three maturities. Known total variance follows SSVI with seeded midpoint perturbations. A flat-maturity comparator and constant-$\phi$ SSVI minimize scaled loss outside the quote band with a small midpoint penalty. The sparse studies use nested strike subsets and score extrapolated strikes at observed maturities.
+\[
+ w(k,T)=\frac{\theta(T)}2
+ \left[1+\rho\phi k+\sqrt{(\phi k+\rho)^2+1-\rho^2}\right],
+ \qquad k=\ln(K/F).
+\]
+With constant $\rho$ and $\phi$ and nondecreasing $\theta$, total variance is nondecreasing at fixed $k$. The bounded domain uses $\theta_{\max}\phi(1+|\rho|)<4$ and $\theta_{\max}\phi^2(1+|\rho|)\leq4$ as sufficient butterfly conditions at every fitted maturity. Diagnostic price sampling supplements these conditions. Maturity extrapolation is disabled.
+
+\begin{center}
+\includegraphics[width=\textwidth]{generated/surface_synthetic.pdf}
+\end{center}
+\captiontext{Figure 1. Narrow fit in a synthetic chain (Class D). The shaded range contains the three input strikes per maturity. Outside the shaded range, the model curves represent strike extrapolations at the fitted maturities.}
+
+\begin{center}\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Band coverage} & \multicolumn{2}{c}{Mean band loss}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Evaluation set & Quotes & SSVI & Flat & SSVI & Flat\\
+\midrule
+\SurfaceRows
+\bottomrule
+\end{tabular}
+\end{center}
+\captiontext{Table 2. Band loss is squared out-of-band distance divided by squared half-spread, with a scaling floor. The full-chain row uses the same quotes for fitting and evaluation. The withheld rows evaluate disjoint strikes within the same generated chain.}
+
+\subhead{Threat to validity}
+The generator matches the fitted family. This design establishes recovery under known conditions. Model selection on real quotes requires evidence across quote vintages, asynchronous timestamps, quote quality and time-separated evaluation. Sparse wings are a particular source of parameter instability.
+\clearpage
+
+\sectiontitle{3. Inventory, execution and hedging}
+The symmetric policy quotes around the current mark. The inventory-aware policy shifts the center based on signed inventory. Both policies cap inventory at five option contracts. Acknowledgement and cancellation delays, partial fills, fees, and terminal crossing costs apply to both. Higher access increases modeled liquidity and shortens order delays. Stress variants couple informative taker flow with price innovations and add a price jump, volatility shock and lower access in the liquidity-stress case.
+
+\begin{center}
+\includegraphics[width=\textwidth]{generated/execution_differences.pdf}
+\end{center}
+\captiontext{Figure 2. Inventory-aware minus symmetric policy, unhedged (Class D). Each point pairs \PathsPerCell\ paths and shows a 95\% percentile bootstrap interval. Only the inventory estimand for baseline conservative execution was primary. Other intervals are unadjusted and descriptive.}
+
+\begin{center}\scriptsize
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+Regime & Access & Policy & Mean $|q|$ & Mean P\&L & P\&L SD & ES$_{95}$\\
+\midrule
+\ExecutionRows
+\bottomrule
+\end{tabular}
+\end{center}
+\captiontext{Table 3. Unhedged sessions (Class D). Inventory is in contracts. P\&L, standard deviation and expected-shortfall loss are in USD. A negative shortfall loss indicates positive average P\&L among the sampled worst paths for that cell.}
+
+Inventory skew met the minimum reduction of 0.10 contracts in baseline conservative execution. In the higher-access baseline, average inventory also fell. Across these settings, mean P\&L differences had opposite signs and both intervals included zero. In baseline conditions, periodic hedging reduced P\&L volatility and lowered average net P\&L in the tested cells. Informative flow produced adverse short-horizon markout. Liquidity stress amplified the tail trade-off. These effects depend on the arrival process, fees, hedge proxy and terminal spread.
+\clearpage
+
+\sectiontitle{4. Verification record and open research}
+\subhead{Adversarial review}
+A separate review pass recomputed summary quantities from raw results, replayed traced cash movements and positions, checked per-path attribution, and compared a second execution at the same commit. Deterministic result artifacts matched byte for byte. Run timestamps and performance measurements differed as expected. Tests alter future marks, duplicate timestamps and trade identifiers, corrupt manifests, cross quotes, and exercise cancellation races. The authoring system performed the separate review.
+
+\subhead{Measured performance}
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Workload & Median ($\mu$s/call) & Batch p95 ($\mu$s/call) & Calls/s\\
+\midrule
+\BenchmarkRows
+\bottomrule
+\end{tabular}
+\end{center}
+\captiontext{Table 4. Class E measurement on Linux and Python 3.12, AMD EPYC 9V74. Each workload warmed up for one batch before nine timed batches. The reference run took \Elapsed\ s and used \RSS\ MiB process peak RSS. Batch p95 summarizes batch-average time. Full environment and workloads are in the benchmark JSON.}
+
+\subhead{Research that remains open}
+A local forecasting workflow implements horizon-aligned daily return proxies, fixed training and availability checks. An empirical ranking requires authorized observations. A licensed pilot would enable testing a properly matched implied-variance baseline and dependence-aware inference. Dated forward, quote and settlement mappings, utility-based and multi-option strategies, externally checked fill and hedge assumptions, and expiry accounting remain open. This manuscript covers a private research checkpoint. Full publication and release gates remain pending.
+
+\subhead{Reproducibility and references}
+The repository preserves the preregistered configuration, mathematical specifications, JSON manifests, CSV output, traced executions and audit code. Figures and tables regenerate from those files using \texttt{publication/build\_figures.py}. The machine-readable bibliography is in \texttt{docs/references.bib}.
+
+{\small
+Black and Scholes (1973), \href{https://doi.org/10.1086/260062}{\emph{Journal of Political Economy}}. Cox, Ross and Rubinstein (1979), \href{https://doi.org/10.1016/0304-405X(79)90015-1}{\emph{Journal of Financial Economics}}. Heston (1993), \href{https://doi.org/10.1093/rfs/6.2.327}{\emph{Review of Financial Studies}}. Gatheral and Jacquier (2014), \href{https://doi.org/10.1080/14697688.2013.819986}{\emph{Quantitative Finance}}. Avellaneda and Stoikov (2008), \href{https://doi.org/10.1080/14697680701381228}{\emph{Quantitative Finance}}. Corsi (2009), \href{https://doi.org/10.1093/jjfinec/nbp001}{\emph{Journal of Financial Econometrics}}. Patton (2011), \href{https://doi.org/10.1016/j.jeconom.2010.03.034}{\emph{Journal of Econometrics}}.
+}
+\end{document}

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "volmm-research"
+version = "0.7.1"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+description = "Controlled European options and volatility research"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy==2.3.5", "scipy==1.17.0"]
+
+[project.optional-dependencies]
+report = ["matplotlib==3.10.9"]
+
+[project.scripts]
+volmm = "volmm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

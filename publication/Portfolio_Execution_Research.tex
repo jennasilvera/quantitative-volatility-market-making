@@ -1,0 +1,136 @@
+\RequirePackage{fix-cm}
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.80in,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,fancyhdr,hyperref}
+\pdfmapfile{+cm.map}
+\pdfmapfile{+cmextra.map}
+\pdfmapfile{+symbols.map}
+\usepackage[expansion=false]{microtype}
+\definecolor{ink}{HTML}{152A3C}
+\definecolor{navy}{HTML}{174B73}
+\definecolor{muted}{HTML}{4A6072}
+\definecolor{pale}{HTML}{EDF3F7}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=navy,pdftitle={Portfolio quoting and expiry settlement},pdfsubject={Controlled options market-making research}}
+\input{generated_portfolio/portfolio_results.tex}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\textcolor{muted}{QUANTITATIVE OPTIONS RESEARCH}}
+\fancyhead[R]{\sffamily\footnotesize\textcolor{muted}{SYNTHETIC PORTFOLIO STUDY}}
+\fancyfoot[L]{\sffamily\footnotesize\textcolor{muted}{REFERENCE RUN \RunID}}
+\fancyfoot[R]{\sffamily\footnotesize\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{.35pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.62em}
+\newcommand{\sectiontitle}[1]{{\sffamily\Large\bfseries\color{ink}#1}\par}
+\newcommand{\subhead}[1]{{\sffamily\bfseries\color{navy}#1}\par}
+\newcommand{\captiontext}[1]{{\small\color{muted}#1}\par}
+\begin{document}
+\vspace*{.38in}
+{\sffamily\small\bfseries\color{navy} RESEARCH CHECKPOINT 02 \quad | \quad 02 DECEMBER 2026\par}
+\vspace{.25in}
+{\sffamily\bfseries\fontsize{31}{35}\selectfont\color{ink} Portfolio quoting and\\expiry settlement\par}
+\vspace{.17in}
+{\large\color{muted} A paired comparison of utility, inventory, and hedge policies\par}
+\vspace{.28in}
+
+\sectiontitle{Abstract}
+This study extends a single-contract execution simulator to a four-option portfolio with a shared hedge. The simulator retires expiring quotes at the trading cutoff and posts their exercise values when the stipulated fixing becomes available. Six quote policies were evaluated on identical paths across three synthetic regimes and two execution settings. The prespecified comparison was average maximum drawdown under constant absolute risk aversion (CARA) minus the inventory heuristic in the baseline conservative cell. Its estimate was \PrimaryMean\ USD per session, with a 95\% paired interval of [\PrimaryLower, \PrimaryUpper]. The estimate fell short of the prespecified 10 USD reduction, and the interval crossed zero. In descriptive comparisons, a threshold hedge lowered drawdown and mean net P\&L under the combined policy. Conservative liquidity stress produced substantial losses for that policy.
+
+\vspace{.10in}
+\noindent\colorbox{pale}{\begin{minipage}{.95\textwidth}
+\vspace{.5em}
+{\sffamily\bfseries\color{ink} Evidence at this checkpoint}\par
+\small
+\begin{tabular}{@{}p{.28\textwidth}p{.63\textwidth}@{}}
+\textbf{Design} & \PathCount\ paired paths per cell and \Sessions\ simulated portfolio sessions.\\
+\textbf{Accounting} & Independent arithmetic replay of \TraceCount\ order and ledger traces and \VerifiedPostings\ postings.\\
+\textbf{Reproduction} & \Replicated\ deterministic artifacts matched from a second execution at the same source commit.
+\end{tabular}
+\vspace{.5em}
+\end{minipage}}
+
+\vspace{.25in}
+\sectiontitle{Research scope}
+The evidence is Class D controlled simulation. The engine compares model behavior under known conditions and makes each posting traceable to the input contract, quote or fixing. Observational validation requires authorized historical option and hedge data, point-in-time settlement values and a separately calibrated fill model.
+
+\vfill
+{\small\color{muted} Experiment source \texttt{\SourceCommit} \quad | \quad Private research checkpoint\par}
+\clearpage
+
+\sectiontitle{1. Portfolio, orders and settlement}
+The common-underlying portfolio contains a near-expiry call and put, a longer-dated call and put, and a linear delta hedge. The two early options stop trading two steps before expiry. Their last observable mid is carried during the fixing gap. The simulated fixing becomes visible one step after expiry, and cash settles at that step from signed positions and intrinsic payoffs. Each remaining contract is liquidated across the stipulated spread at the session close. The hedge has a 5 USD multiplier. The options have a 100 USD multiplier.
+
+The options are a synthetic analogue of cash-settled, European-style SPXW. The historical pilot requires exchange calendars, series metadata, an authoritative settlement feed, and a licensed point-in-time history. Its permissions and data quality remain open. \href{https://cdn.cboe.com/resources/regulation/circulars/regulatory/RG16-035.pdf}{Cboe SPXW specifications}.
+
+\subhead{Order constraints and exact cents}
+Buy and sell orders reserve each instrument's maximum possible absolute position under pending and active fills. The sum of those maxima is capped at ten contracts. Acknowledgement delay, partial fills, cancel latency and quote-age cancellations apply before the halt. Quotes are generated from currently visible marks and portfolio state. Market impact, financing and real queue position are outside the model.
+
+The ledger posts fills and settlement per instrument, using FIFO cost basis and integer cents. Partial closes and position flips split lots. The engine reconciles cash, realized gross P\&L, fees and remaining cost basis, then checks book equity against independently attributed spread, directional carry, gamma, vega, theta, expiry revaluation, residual revaluation and costs. Actual settlement cash is reported separately from the P\&L change at fixing, since the open option was already carried as an asset or liability.
+
+\begin{center}
+\includegraphics[width=\textwidth]{generated_portfolio/portfolio_trace.pdf}
+\end{center}
+\captiontext{Figure 1. Representative baseline path using conservative fills, periodic hedging and CARA plus markout. The shaded interval covers the front-contract halt through fixing visibility. Marked equity values the portfolio, while cash also reflects the financing implied by the synthetic cash-funded hedge.}
+
+\clearpage
+
+\sectiontitle{2. Quoting method and paired results}
+With current wealth shock $W_s$, centered marginal option shock $X_s$ and scenario probabilities $\pi_s$, the certainty equivalent is
+\[
+C(W)= -\gamma^{-1}\log\!\left(\sum_s\pi_s e^{-\gamma W_s}\right).
+\]
+Buy and sell reservation adjustments in dollars are $C(W+X)-C(W)$ and $C(W)-C(W-X)$. The engine converts each adjustment to option premium points before applying the common half-spread and outward tick rounding. Shared shocks preserve dependence across series and the hedge. The short-dated option is revalued at its own horizon, with a nested Brownian increment coupling the longer-dated horizon. The Greek policy uses a marginal variance approximation with delta, gamma and vega. Markout widening uses only moves observed one step after each fill, grouped by contract and side. \href{https://math.nyu.edu/inmemoriam/avellaneda/HighFrequencyTrading.pdf}{Avellaneda and Stoikov} motivate inventory-dependent reservation quotes.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Policy & Mean P\&L & Mean drawdown & ES 95\% & Mean inventory\\
+\midrule
+\BaselineRows
+\bottomrule
+\end{tabular}
+\end{center}
+\captiontext{Table 1. Baseline with conservative fills and periodic hedging. P\&L, maximum drawdown and expected shortfall are in USD per session. Inventory is the mean total absolute option contracts held. Expected shortfall is an empirical upper-tail loss with fractional boundary weight.}
+
+\begin{center}
+\includegraphics[width=\textwidth]{generated_portfolio/portfolio_comparisons.pdf}
+\end{center}
+\captiontext{Figure 2. Paired bootstrap intervals. Differences are alternative minus comparator. Positive drawdown differences indicate larger peak-to-trough losses. The dark-blue interval is the sole prespecified primary comparison. Other intervals are descriptive and unadjusted.}
+
+\clearpage
+
+\sectiontitle{3. Hedge and liquidity sensitivity}
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Hedge & Mean P\&L & Mean drawdown & ES 95\% & Turnover & Fees\\
+\midrule
+\HedgeRows
+\bottomrule
+\end{tabular}
+\end{center}
+\captiontext{Table 2. CARA plus markout under baseline conservative execution. Turnover is hedge units traded per session. All remaining columns are USD per session.}
+
+The threshold hedge rebalanced whenever marked net delta exceeded its trigger. Its lower average drawdown came with more hedge turnover and lower average net P\&L. This design places assumptions on execution cost, portfolio marks and hedge availability. It supports a conditional risk and cost trade-off.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Regime & Execution & Mean P\&L & Mean drawdown & ES 95\%\\
+\midrule
+\StressRows
+\bottomrule
+\end{tabular}
+\end{center}
+\captiontext{Table 3. CARA plus markout with periodic hedging. Monetary values are USD per session. Negative expected-shortfall loss denotes positive average P\&L in the sampled worst tail under that favorable synthetic cell.}
+
+\subhead{Audit and reproducibility}
+A separate verifier used unit-level FIFO reconstruction to replay order acknowledgements, fills, cancellation, settlement and cash. It derived aggregate P\&L and drawdown from event rows, and recalculated cash attribution and tail loss from all path outputs. The same-source rerun matched every deterministic portfolio artifact. The prior single-option study also reproduced its deterministic outputs after the new execution code was integrated.
+
+\subhead{Remaining validation}
+Synthetic priors, stylized flow and simplified contract timing limit generalization. The estimate around the primary target remains inconclusive. The stress outcomes show execution sensitivity inside the assumed model. Historical settlement rights and timestamp semantics, venue-level execution evidence, hedge basis and margin, and empirical volatility findings remain open. Public release requires separate validation and authorization.
+
+\end{document}

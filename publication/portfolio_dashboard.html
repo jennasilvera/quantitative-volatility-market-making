@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Portfolio Execution Research</title>
+<style>
+:root { font-family: system-ui, sans-serif; color: #152b3d; background: #edf2f5; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #132d42; color: white; padding: 36px 0 32px; }
+.wrap { width: min(1120px, calc(100% - 36px)); margin-inline: auto; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.8rem); letter-spacing: -.035em; margin: 7px 0; }
+h2 { font-size: 1.18rem; margin-block: 0 12px; }
+h3 { font-size: 1rem; margin: 4px 0 10px; }
+p { line-height: 1.55; margin: 6px 0; }
+header p { color: #d4e1eb; }
+.kicker { margin: 0; font-size: .77rem; letter-spacing: .10em; font-weight: 700; color: #adc7db; }
+main { padding-block: 22px 50px; }
+.panel { background: #fff; border: 1px solid #d3dfe7; border-radius: 9px; padding: 18px 20px; margin: 0 0 16px; }
+.topline { border-left: 5px solid #36628b; }
+.filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+label { font-size: .86rem; font-weight: 650; display: grid; gap: 5px; }
+select, button { min-height: 42px; color: #152b3d; background: #f5f8fa; border: 1px solid #a9bbca; border-radius: 5px; font: inherit; padding: 6px 10px; }
+select:focus-visible, button:focus-visible { outline: 3px solid #166bbb; outline-offset: 2px; }
+button { cursor: pointer; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.cards div { background: white; padding: 16px; border-radius: 8px; border: 1px solid #d3dfe7; }
+.cards b { display: block; margin-top: 6px; font-size: clamp(1.05rem, 2.5vw, 1.5rem); color: #173f5f; font-variant-numeric: tabular-nums; }
+.small { color: #475e71; font-size: .86rem; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .91rem; }
+th, td { padding: 8px 10px; border-bottom: 1px solid #dce6ec; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+tr.selected { background: #e6f0f6; font-weight: 650; }
+.toolbar { display: flex; justify-content: space-between; align-items: start; gap: 10px; flex-wrap: wrap; }
+canvas { display: block; width: 100%; height: 275px; }
+footer { color: #3b5367; font-size: .85rem; }
+@media (max-width: 750px) { .filters, .cards { grid-template-columns: 1fr 1fr; } canvas { height: 250px; } }
+@media (max-width: 420px) { .wrap { width: calc(100% - 20px); } .panel { padding: 14px 12px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <p class="kicker">QUANTITATIVE OPTIONS RESEARCH</p>
+  <h1>Portfolio execution study</h1>
+  <p>Inspect synthetic strategy outcomes, risk, and a replayable expiry ledger.</p>
+</div></header>
+<main class="wrap">
+<section class="panel topline" aria-labelledby="primary-title">
+  <h2 id="primary-title">Prespecified drawdown comparison</h2>
+  <p id="primary"></p>
+  <p class="small" id="identity"></p>
+</section>
+<section class="panel filters" aria-label="Experiment filters">
+  <label>Regime<select id="regime"></select></label>
+  <label>Execution setting<select id="execution"></select></label>
+  <label>Quoting policy<select id="policy"></select></label>
+  <label>Hedge schedule<select id="hedge"></select></label>
+</section>
+<div class="cards" aria-live="polite" id="tiles"></div>
+<section class="panel" aria-labelledby="distribution-title">
+  <div class="toolbar"><div><h2 id="distribution-title">Terminal net P&amp;L</h2>
+  <p class="small" id="chart-description"></p></div><button id="download">Download chart PNG</button></div>
+  <canvas id="histogram" role="img" aria-labelledby="distribution-title chart-description"></canvas>
+</section>
+<section class="panel" aria-labelledby="comparison-title">
+  <h2 id="comparison-title">Policy comparison</h2>
+  <p class="small" id="comparison-note"></p>
+  <div class="table"><table><thead><tr><th scope="col">Policy</th><th scope="col">Mean P&amp;L</th>
+  <th scope="col">Mean drawdown</th><th scope="col">95% ES loss</th><th scope="col">Mean gross inventory</th>
+  <th scope="col">Mean hedge turnover</th></tr></thead><tbody id="policies"></tbody></table></div>
+</section>
+<section class="panel" aria-labelledby="trace-title">
+  <h2 id="trace-title">Expiry trace</h2>
+  <p class="small" id="trace-note"></p>
+  <div class="table"><table><thead><tr><th scope="col">Session step</th><th scope="col">Event</th>
+  <th scope="col">Contract or index value</th><th scope="col">Signed quantity</th><th scope="col">Cash flow</th>
+  <th scope="col">Cash after posting</th></tr></thead><tbody id="events"></tbody></table></div>
+</section>
+<footer>Class D controlled simulation. Currency values are USD per synthetic session. Expected shortfall is a loss measure. The sample is paired across policies within a cell.</footer>
+</main>
+<script id="study-data" type="application/json">__PORTFOLIO_DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("study-data").textContent);
+const names = {
+  regime: {baseline:"Baseline", adverse_flow:"Informative flow", liquidity_shock:"Liquidity shock"},
+  execution: {conservative:"Conservative", higher_access:"Higher access"},
+  policy: {symmetric:"Symmetric", inventory:"Inventory heuristic", cara:"CARA", greek:"Greek-aware",
+           markout:"Markout-aware", cara_markout:"CARA + markout"},
+  hedge: {periodic:"Periodic", threshold:"Threshold", none:"None"}
+};
+function replaceContents(node, ...children) {
+  node.textContent = "";
+  node.append(...children);
+}
+const byId = id => document.getElementById(id);
+const money = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"});
+const number = new Intl.NumberFormat("en-US", {maximumFractionDigits:2});
+function options(id, values, selected) {
+  replaceContents(byId(id), ...values.map(v => new Option(names[id][v], v, false, v === selected)));
+}
+function row(values, selected=false) {
+  const tr = document.createElement("tr");
+  if (selected) tr.className = "selected";
+  for (const [i,value] of values.entries()) {
+    const cell = document.createElement(i === 0 ? "th" : "td");
+    if (!i) cell.scope = "row";
+    cell.textContent = value;
+    tr.append(cell);
+  }
+  return tr;
+}
+function chart(pnl, expectedShortfall, label) {
+  const canvas = byId("histogram"), rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const width = rect.width, height = rect.height;
+  const left = 42, right = width - 16, top = 25, bottom = height - 48;
+  const min = Math.min(0, ...pnl), max = Math.max(0, ...pnl);
+  const span = max - min || 1, bins = width > 650 ? 24 : 15;
+  const values = Array(bins).fill(0);
+  for (const pnlValue of pnl) values[Math.min(bins - 1, Math.floor((pnlValue - min) / span * bins))]++;
+  const ceiling = Math.max(...values, 1);
+  const x = value => left + (value - min) / span * (right - left);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.font = "12px system-ui";
+  ctx.fillStyle = "#314c60";
+  ctx.fillText(label, left, 15, right-left);
+  for (let i=0; i<=3; i++) {
+    const y = bottom - i * (bottom - top) / 3;
+    ctx.strokeStyle = "#dce5ea";
+    ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
+    ctx.fillStyle = "#314c60";
+    ctx.textAlign = "right"; ctx.fillText(String(Math.round(ceiling * i / 3)), left - 6, y + 4);
+  }
+  const stride = (right - left) / bins;
+  values.forEach((count, i) => {
+    const h = (bottom - top) * count / ceiling;
+    ctx.fillStyle = min + (i + .5) * span / bins < 0 ? "#a34837" : "#245d82";
+    ctx.fillRect(left + i * stride + 1, bottom - h, stride - 2, h);
+  });
+  ctx.strokeStyle = "#344456";
+  ctx.setLineDash([4,3]);
+  ctx.beginPath(); ctx.moveTo(x(0),top); ctx.lineTo(x(0),bottom); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#314c60"; ctx.textAlign = "center";
+  const ticks = width > 530 ? 5 : 3;
+  for (let i=0; i<=ticks; i++) {
+    const align = i===0 ? "left" : i===ticks ? "right" : "center";
+    ctx.textAlign = align; ctx.fillText(number.format(min + span*i/ticks), x(min+span*i/ticks), bottom + 18);
+  }
+  ctx.textAlign = "center";
+  ctx.fillText("Net P&L (USD)", (left+right)/2, height - 5);
+  byId("chart-description").textContent =
+    pnl.length + " simulated paths. Histogram counts are on the vertical axis. Bins centered below zero use rust bars. 95% ES loss " +
+    money.format(expectedShortfall) + ".";
+}
+function render() {
+  const regime = byId("regime").value, execution = byId("execution").value, policy = byId("policy").value;
+  const all = data.summary.cells.filter(c => c.regime === regime && c.execution === execution);
+  const valid = all.filter(c => c.policy === policy).map(c => c.hedge);
+  const hedge = valid.includes(byId("hedge").value) ? byId("hedge").value : "periodic";
+  options("hedge", valid, hedge);
+  const item = all.find(c => c.policy === policy && c.hedge === hedge);
+  const figures = [["Mean net P&L", money.format(item.mean_net_pnl)],
+    ["Mean maximum drawdown", money.format(item.mean_max_drawdown)],
+    ["95% expected shortfall loss", money.format(item.es_95_loss)],
+    ["Mean option inventory", number.format(item.mean_mean_abs_inventory) + " contracts"]];
+  replaceContents(byId("tiles"), ...figures.map(([label,value]) => {
+    const tile = document.createElement("div"), title = document.createElement("span"), figure = document.createElement("b");
+    title.className = "small"; title.textContent = label; figure.textContent = value;
+    tile.append(title, figure); return tile;
+  }));
+  byId("comparison-note").textContent = "All policies use periodic hedging in this table for a matched comparison.";
+  replaceContents(byId("policies"), ...all.filter(c=>c.hedge==="periodic").map(c=>row([
+    names.policy[c.policy], money.format(c.mean_net_pnl), money.format(c.mean_max_drawdown),
+    money.format(c.es_95_loss), number.format(c.mean_mean_abs_inventory), number.format(c.mean_hedge_turnover)
+  ], c.policy===policy)));
+  chart(data.cells[[regime,execution,policy,hedge].join("|")], item.es_95_loss,
+        [names.regime[regime], names.execution[execution], names.policy[policy]].join(" / "));
+  byId("trace-note").textContent = names.policy[policy] + " on representative path 0, baseline conservative with periodic hedging.";
+  const events = data.traces[policy].filter(e=>e.event==="fixing_published" ||
+    e.event==="posting" && (e.kind==="settlement" || e.kind==="liquidation"));
+  replaceContents(byId("events"), ...events.map(e=>e.event === "fixing_published"
+    ? row([e.step, "Fixing visible", number.format(e.index_hundredths / 100), "—", "—", "—"])
+    : row([e.step, e.kind === "settlement" ? "Cash settlement" : "Liquidation",
+           e.symbol.replace(/_/g," "), e.quantity, money.format(e.cash_change_cents / 100),
+           money.format(e.cash_cents / 100)])));
+}
+const primary = data.summary.primary;
+byId("primary").textContent = "CARA minus inventory heuristic averaged " + money.format(primary.mean) +
+  " per session (95% paired interval " + money.format(primary.lower_95) + " to " + money.format(primary.upper_95) +
+  "). The prespecified $10 drawdown-reduction target was " + (data.summary.target_met ? "met." : "missed.");
+byId("identity").textContent = number.format(data.summary.total_sessions) + " simulated sessions · Run " + data.run_id;
+for (const key of ["regime","execution","policy"]) options(key, Object.keys(names[key]), key==="policy" ? "cara_markout" : Object.keys(names[key])[0]);
+for (const key of Object.keys(names)) byId(key).addEventListener("change", render);
+byId("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.download = "portfolio-pnl-" + data.run_id + ".png";
+  a.href = byId("histogram").toDataURL("image/png");
+  a.click();
+});
+window.addEventListener("resize",render);
+render();
+</script>
+</body>
+</html>

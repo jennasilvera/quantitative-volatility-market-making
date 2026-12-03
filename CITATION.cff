@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Cite the software release and its exact experiment manifest when referencing results."
+title: "Quantitative Volatility Market Making"
+type: software
+version: 0.7.1
+license: Apache-2.0
+authors:
+  - name: "Quantitative Volatility Market Making Project"

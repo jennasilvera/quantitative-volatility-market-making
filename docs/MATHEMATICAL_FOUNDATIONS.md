@@ -1,0 +1,27 @@
+# Mathematical and numerical specification
+
+## Pricing measure and time
+
+Let `(Ω,F,(F_t),Q)` be a filtered probability space supporting a Brownian motion `W^Q`. Under constant continuously compounded rates and dividend yield, `dS/S=(r-q)dt+σdW^Q`. Itô's lemma for `log S` gives the mean shift `-σ²T/2`. The reinvested-dividend process discounted at the money-market numeraire is a Q-martingale in this model. A self-financing position in the underlying and money-market account replicates the European payoff under continuous frictionless rebalancing. Conditional discounted Q-expectation prices the option. Physical simulation uses stipulated innovations and makes no assertion that its distribution is Q or a calibrated physical law. In discrete hedging, underlying-price, volatility-model, liquidity and timing effects survive replication.
+
+For `F=S exp[(r-q)T]`, `D=exp(-rT)`, `v=σ√T`, `d1=log(F/K)/v+v/2`, `d2=d1-v`, the call is `D[F Φ(d1)-K Φ(d2)]`. Put-call parity gives the put. The truncated normal payoff integration independently evaluates the defining expectation. CRR takes `u=exp(σ√dt)`, `d=1/u`, and risk-neutral up probability `[exp((r-q)dt)-d]/(u-d)`. Values outside (0,1) are rejected. The independent antithetic estimator averages paired payoffs at `Z` and `-Z` before taking an ordinary sample standard error across independent pairs. Finite-sample CI behavior in deep tails is outside the verified regime.
+
+At expiry, the output is cash payoff in points. At zero volatility, use discounted deterministic payoff. No implied volatility is assigned to expiry, and the zero-vol price bound is returned only when premium matches it exactly. Quotes near the bound identify volatility poorly. A finite-precision price can underflow, round to the boundary or fail inversion if the input violates the lower or upper bounds. Log-CDF subtraction computes the OTM time value before adding the ITM component. Prices are premium points and rate/volatility are decimal per year. For historical options, ACT/365 and contract time must be explicit. The controlled simulation treats one session as 1/252 model year and subtracts it from a 30/365 initial maturity.
+
+## Stochastic volatility challenger
+
+For the Heston risk-neutral model, the spot has instantaneous volatility `√v` and variance follows `dv=κ(θ−v)dt+ξ√v dW_v` with correlation `ρ`. The parameter classes enforce `v0,κ,θ>0`, `ξ≥0`, and `|ρ|<1`. Feller's strict-positive-boundary condition `2κθ≥ξ²` is recorded, rather than made a requirement for pricing. If `ξ=0`, integrated variance is `θT+(v0−θ)(1−exp(−κT))/κ`, giving a deterministic-volatility Black price.
+
+The damped Fourier integral uses the characteristic function of `log(S_T/F)` evaluated at `u−i/2`. The BSM control variate has mean integrated variance by construction. Subtract its characteristic function from the Heston correction in price space with the control sign given by the shared constant term of the damping representation. The implementation compares nested tail cutoffs and quadrature error estimates, then checks theoretical bounds. This is a numerical stopping rule, with the cached independent QuantLib case and parity as reference checks. Production-scale short maturities, calibration, PDE cross-validation, and Heston hedge ratios need further validation. [Heston paper](https://doi.org/10.1093/rfs/6.2.327) · [QuantLib reference suite](https://github.com/lballabio/QuantLib/blob/master/test-suite/hestonmodel.cpp)
+
+## Surface admissibility
+
+For `k=log(K/F)`, choose total variance
+`w(k,T)=θ(T)[1+ρφk+sqrt((φk+ρ)²+1−ρ²)]/2`.
+Both `φ` and `ρ` are constant across time. Nondecreasing ATM total variance `θ(T)` makes `w` nondecreasing at fixed `k` because the multiplier is positive. Calendar consistency uses forward-normalized prices and the proportional carry assumption. For all maturities in the interpolation domain, require `θ_max φ (1+|ρ|)<4` and `θ_max φ² (1+|ρ|)≤4`. By Gatheral–Jacquier these are sufficient butterfly conditions for each slice, including its wings. Checking the largest theta suffices on this bounded domain. Numeric strike convexity and monotonicity tests supplement the conditions. Maturity extrapolation rejects. Strike wing values are theoretical tails with weak identification when strikes are sparse. [Gatheral and Jacquier](https://doi.org/10.1080/14697688.2013.819986)
+
+Calibration minimizes mean squared premium distance outside the bid–ask band, scaled by the half-spread with a one-cent floor, plus 0.025 times squared normalized midpoint residual as a tie-break. A near-flat theta-only comparator uses negligible phi, which approximates exact flat maturity vol for this dataset. Rejected or failed fits retain diagnostic objective, status and message. Accepted fit does not validate the provider's quotations or identify parameters under all quote geometries.
+
+## Greeks and portfolio risk
+
+Delta is per point of spot move, gamma per point squared, theta per year of elapsed time, vega and rho per unit decimal vol/rate move. A one-vol-point linear P&L uses vega × 0.01. Vanna is the derivative of vega by spot, volga the derivative of vega by volatility. Holdings are signed contracts times USD per premium point. Multi-strike exposure uses common spot, rates and one underlying, with scenario changes in vol, skew, curvature, term tilt and spot/rates. Use full revaluation for large shocks and report local Taylor errors during simulation. A static instrument-value Greek assumes fixed strike vol. Sticky-delta and surface dynamics require independent assumptions.

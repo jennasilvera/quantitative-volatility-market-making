@@ -1,0 +1,14 @@
+Quantitative Volatility Market Making
+Copyright 2026 Quantitative Volatility Market Making contributors
+
+The Apache License, Version 2.0, governs original project software and
+documentation. Third-party material retains its own terms. The replay,
+simulation, and model-recovery datasets supplied by this project are synthetic.
+
+The Heston numerical fixture cites the QuantLib test suite for its reference
+case. The broad U.S. equity forecasting study uses the Kenneth R. French
+Data Library's December 2024 legacy research factors. The input archive and
+row-level factor returns are obtained separately from the provider.
+
+Cboe, SPX, SPXW, VIX, S&P 500, and CME product names are referenced to identify
+market conventions or potential licensed sources.

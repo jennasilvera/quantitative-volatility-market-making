@@ -1,0 +1,14 @@
+{
+  "dataset_id": "replay-fixture-v1",
+  "evidence": "synthetic",
+  "file_sha256": "8560d78c8b3a1cffd299e7361f4a6e75c125e595c20548dcb28ea5b5a65aeeed",
+  "instrument": "SIM-OPTION",
+  "multiplier": 100,
+  "premium_increment_hundredths": 5,
+  "provider": "authored fixture",
+  "quote_scope": "venue_top_updates",
+  "rights_reference": "Original synthetic test data",
+  "session_start": "2030-01-02T14:30:00+00:00",
+  "trade_cutoff": "2030-01-02T14:30:00.012000+00:00",
+  "venue": "SYNTHETIC"
+}

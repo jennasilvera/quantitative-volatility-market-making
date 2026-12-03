@@ -1,0 +1,8 @@
+{
+  "seed": 20261203,
+  "paths": 160,
+  "steps": 48,
+  "periodic_steps": 8,
+  "delta_band_usd_per_point": 12.0,
+  "bootstrap_draws": 2000
+}

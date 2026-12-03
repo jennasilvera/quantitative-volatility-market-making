@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "seed": 20261202,
+  "paths": 384,
+  "steps": 90,
+  "bootstrap_repetitions": 2500,
+  "inventory_skew_points": 0.12,
+  "half_spread_points": 0.25,
+  "max_inventory": 5,
+  "hedge_every_steps": 12,
+  "option_fee_usd": 0.65,
+  "hedge_fee_usd": 0.25,
+  "exec_models": {
+    "conservative": {"ack_delay_steps": 2, "cancel_delay_steps": 2, "fill_scale": 0.55},
+    "higher_access": {"ack_delay_steps": 1, "cancel_delay_steps": 1, "fill_scale": 1.0}
+  },
+  "regimes": ["baseline", "adverse_flow", "liquidity_shock"]
+}

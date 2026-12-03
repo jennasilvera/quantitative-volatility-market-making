@@ -1,0 +1,13 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.runs/
+data/private/
+.pytest_cache/
+publication/*.aux
+publication/*.log
+publication/*.out
+publication/*.bbl
+publication/*.blg

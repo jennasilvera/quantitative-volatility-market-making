@@ -1,0 +1,25 @@
+name: Research validation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - run: python -m unittest discover -s tests -v
+      - run: volmm reference --config configs/reference.json --out .runs/ci
+      - run: volmm verify .runs/ci
+      - run: git diff --exit-code
+      - run: volmm portfolio --config configs/portfolio.json --out .runs/ci-portfolio
+      - run: volmm verify .runs/ci-portfolio
+      - run: python tools/audit_portfolio.py .runs/ci-portfolio
+      - run: volmm calibrate --out .runs/ci-calibration.json
+      - run: volmm replay --tape data/replay-fixture.csv --manifest data/replay-fixture.json --out .runs/ci-replay.json
+      - run: volmm hedge-stress --config configs/hedge_stress.json --out .runs/ci-hedge-stress.json
+      - run: volmm portfolio-ablation --run .runs/ci-portfolio --out .runs/ci-ablation.json
